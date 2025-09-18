@@ -1,0 +1,15 @@
+{
+"name": "gala-trading-bot",
+"version": "1.0.0",
+"description": "A simple GALA trading bot with a local web interface.",
+"type": "module",
+"main": "trading_bot.js",
+"scripts": {
+"start": "node trading_bot.js"
+},
+"dependencies": {
+"@gala-chain/gswap-sdk": "^0.0.7",
+"dotenv": "^17.2.2",
+"ws": "^8.18.0"
+}
+}

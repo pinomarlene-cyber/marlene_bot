@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GALA Trading Bot</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+    <div class="bg-white shadow-xl rounded-2xl p-6 md:p-10 w-full max-w-2xl text-center border border-gray-200">
+        <h1 class="text-3xl font-extrabold text-indigo-600 mb-2">GALA Trading Bot</h1>
+        <p class="text-gray-500 mb-6">Local monitoring and control interface.</p>
+        
+        <div class="flex flex-col md:flex-row items-center justify-center space-y-6 md:space-y-0 md:space-x-6">
+            <div class="w-2/3 md:w-1/2">
+                <!-- Image container -->
+                <img id="displayImage" src="https://placehold.co/300x300/e5e7eb/4b5563?text=BREAD" alt="An image of a bread" class="rounded-xl shadow-md border border-gray-300 w-full h-auto object-cover">
+                <!-- File input for image upload -->
+                <input type="file" id="imageUpload" class="mt-4 w-full text-sm text-gray-500
+                    file:mr-4 file:py-2 file:px-4
+                    file:rounded-full file:border-0
+                    file:text-sm file:font-semibold
+                    file:bg-indigo-50 file:text-indigo-700
+                    hover:file:bg-indigo-100
+                "/>
+            </div>
+            
+            <div class="w-full md:w-1/2 space-y-6">
+                <div class="bg-gray-100 rounded-lg p-4 shadow-sm">
+                    <h2 class="text-lg font-semibold text-gray-700 mb-2">Current Status</h2>
+                    <p id="botStatus" class="text-sm md:text-md font-medium text-gray-600"></p>
+                </div>
+                
+                <div class="bg-gray-100 rounded-lg p-4 shadow-sm">
+                    <h2 class="text-lg font-semibold text-gray-700 mb-2">Market Data</h2>
+                    <p class="text-md text-gray-600">GALA Price: <span id="galaPrice" class="font-bold text-green-600">--</span> USD</p>
+                    <p class="text-md text-gray-600">Wallet Balance: <span id="galaBalance" class="font-bold text-blue-600">--</span> GALA</p>
+                </div>
+
+                <div class="bg-gray-100 rounded-lg p-4 shadow-sm">
+                    <h2 class="text-lg font-semibold text-gray-700 mb-2">Trade Settings</h2>
+                    <div class="flex flex-col items-center space-y-4">
+                        <label for="quantityInput" class="text-sm font-medium text-gray-700">Quantity of GALA to sell:</label>
+                        <input type="number" id="quantityInput" placeholder="Enter quantity"
+                               class="w-full px-4 py-2 text-center rounded-lg border-2 border-gray-300 focus:outline-none focus:border-indigo-500 transition-colors"
+                               value="1">
+                        <button id="updateBtn"
+                                class="w-full bg-indigo-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-indigo-600 transition-colors shadow-md">
+                            Update Quantity
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="messageBox" class="mt-6 bg-yellow-100 border border-yellow-400 text-yellow-700 px-4 py-3 rounded-xl hidden" role="alert">
+            <p id="messageText" class="text-sm font-medium"></p>
+        </div>
+    </div>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const ws = new WebSocket('ws://localhost:8080');
+
+            const statusEl = document.getElementById('botStatus');
+            const priceEl = document.getElementById('galaPrice');
+            const balanceEl = document.getElementById('galaBalance');
+            const quantityInput = document.getElementById('quantityInput');
+            const updateBtn = document.getElementById('updateBtn');
+            const messageBox = document.getElementById('messageBox');
+            const messageText = document.getElementById('messageText');
+            const imageUpload = document.getElementById('imageUpload');
+            const displayImage = document.getElementById('displayImage');
+
+            const showMessage = (message) => {
+                messageText.textContent = message;
+                messageBox.classList.remove('hidden');
+                setTimeout(() => {
+                    messageBox.classList.add('hidden');
+                }, 3000);
+            };
+
+            ws.onopen = () => {
+                console.log('Connected to WebSocket server.');
+                statusEl.textContent = 'Connected, awaiting bot status...';
+            };
+
+            ws.onmessage = event => {
+                const data = JSON.parse(event.data);
+                console.log('Received data:', data);
+
+                if (data.status) {
+                    statusEl.textContent = data.status;
+                }
+                if (data.price) {
+                    priceEl.textContent = parseFloat(data.price).toFixed(6);
+                }
+                if (data.balance) {
+                    balanceEl.textContent = parseFloat(data.balance).toFixed(2);
+                }
+                if (data.quantity) {
+                    quantityInput.value = data.quantity;
+                }
+            };
+
+            ws.onclose = () => {
+                console.log('Disconnected from WebSocket server.');
+                statusEl.textContent = 'Disconnected. Bot may have stopped.';
+            };
+
+            ws.onerror = error => {
+                console.error('WebSocket error:', error);
+                statusEl.textContent = 'Connection error. Is the bot running?';
+            };
+
+            updateBtn.addEventListener('click', () => {
+                const quantity = parseFloat(quantityInput.value);
+                if (isNaN(quantity) || quantity <= 0) {
+                    showMessage("Please enter a valid quantity greater than 0.");
+                    return;
+                }
+                if (ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({ type: 'update_quantity', quantity: quantity }));
+                    showMessage("Quantity updated. Bot will use this value for the next trade.");
+                } else {
+                    showMessage("Cannot update quantity. WebSocket is not connected.");
+                }
+            });
+
+            imageUpload.addEventListener('change', (event) => {
+                const file = event.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        displayImage.src = e.target.result;
+                        displayImage.alt = "User uploaded image";
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+        });
+    </script>
+</body>
+</html>
